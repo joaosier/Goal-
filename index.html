@@ -244,11 +244,11 @@ function ler(s){s=String(s).replace(/[^\d.,]/g,'');if(!/\d/.test(s))return 0;
 const soma=(l,f)=>l.reduce((t,m)=>f(m)?t+m.valor:t,0);
 const doMes=m=>movs.filter(x=>x.mes===m);
 const contasDe=m=>contas.filter(c=>c.desde<=m&&(!c.ate||c.ate>=m)||movs.some(x=>x.mes===m&&x.contaId===c.id)).sort((a,b)=>a.dia-b.dia||a.nome.localeCompare(b.nome));
-function conta(m){const l=doMes(m),t=k=>soma(l,x=>x.tipo===k),r={ganho:t('ganho'),sobra:t('sobra'),gasto:t('gasto'),pagas:t('conta'),guardar:t('guardar'),n:l.length};
+function conta(m){const l=doMes(m),t=k=>soma(l,x=>x.tipo===k&&!x.fora),r={ganho:t('ganho'),sobra:t('sobra'),gasto:t('gasto'),pagas:t('conta'),guardar:t('guardar'),n:l.length};
   r.falta=m>=mesAtual()?contasDe(m).filter(c=>!l.some(x=>x.contaId===c.id)).reduce((s,c)=>s+c.valor,0):0;
   r.caixa=r.ganho+r.sobra-r.gasto-r.pagas-r.guardar;r.livre=r.caixa-r.falta;return r}
 const nomeMov=m=>m.tipo==='conta'?contas.find(c=>c.id===m.contaId)?.nome||m.cat||'Conta':m.tipo==='guardar'?(m.valor<0?'Tirei de ':'Guardei em ')+(metas.find(c=>c.id===m.metaId)?.nome||m.cat||'reserva'):m.tipo==='sobra'?m.cat||'Saldo que já tinha':m.cat;
-const sinal=m=>m.tipo==='ganho'||m.tipo==='sobra'?m.valor:-m.valor;
+const sinal=m=>m.fora?0:m.tipo==='ganho'||m.tipo==='sobra'?m.valor:-m.valor;
 const comSinal=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
 
 /* ---------- telas ---------- */
@@ -294,7 +294,7 @@ function extrato(){
   const ontem=diaDe(new Date(Date.now()-864e5));
   $('extrato').innerHTML=Object.entries(dias).map(([d,ms])=>{const[a,b,c]=d.split('-').map(Number);
     const n=d===hoje()?'Hoje':d===ontem?'Ontem':new Date(a,b-1,c).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric'}).replace(/^./,x=>x.toUpperCase());
-    return`<div class="dia"><span>${n}</span><span class="n">${esc(comSinal(ms.reduce((s,m)=>s+sinal(m),0)))}</span></div><div class="lista">${ms.map(m=>`<button class="mov" data-mov="${esc(m.id)}"><i style="background:${TIPO[m.tipo]?.[1]}"></i><b>${esc(nomeMov(m))}</b><span class="v n${sinal(m)<0?' sai':''}">${esc(comSinal(sinal(m)))}</span><small>${esc([m.hora,m.pag,m.nota].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`}).join('');
+    return`<div class="dia"><span>${n}</span><span class="n">${esc(comSinal(ms.reduce((s,m)=>s+sinal(m),0)))}</span></div><div class="lista">${ms.map(m=>`<button class="mov" data-mov="${esc(m.id)}"><i style="background:${TIPO[m.tipo]?.[1]}"></i><b>${esc(nomeMov(m))}</b><span class="v n${sinal(m)<0?' sai':''}">${esc(m.fora?fmt(m.valor):comSinal(sinal(m)))}</span><small>${esc([m.fora?'já estava paga':'',m.hora,m.pag,m.nota].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`}).join('');
 }
 function telaContas(){
   const cs=contasDe(mes),l=doMes(mes),h=Number(hoje().slice(8)),at=mesAtual();
@@ -302,7 +302,7 @@ function telaContas(){
   const pg=c=>l.find(m=>m.contaId===c.id),tot=cs.reduce((s,c)=>s+c.valor,0),real=cs.reduce((s,c)=>s+(pg(c)?.valor||0),0),np=cs.filter(pg).length;
   $('contas').innerHTML=`<div class="card"><div class="linha"><span><b>${np} de ${cs.length}</b> pagas</span><span class="n"><b>${esc(fmt(real))}</b> <span class="dim">de ${esc(fmt(tot))}</span></span></div><div class="trilho" style="margin-bottom:0"><i style="background:var(--conta);width:${tot?Math.min(100,real/tot*100):0}%"></i></div></div>
   <div class="lista">${cs.map(c=>{const p=pg(c),dif=p?p.valor-c.valor:0,atr=!p&&(mes<at||mes===at&&c.dia<h);
-    const info=p?`Paga dia ${Number(p.dia.slice(8))}`+(dif?`, ${fmt(Math.abs(dif))} ${dif>0?'acima':'abaixo'} do previsto`:''):atr?(mes<at?'Não foi marcada como paga':`Venceu dia ${c.dia}`):mes===at&&c.dia===h?'Vence hoje':`Vence dia ${c.dia}`;
+    const info=p?.fora?'Já estava paga':p?`Paga dia ${Number(p.dia.slice(8))}`+(dif?`, ${fmt(Math.abs(dif))} ${dif>0?'acima':'abaixo'} do previsto`:''):atr?(mes<at?'Não foi marcada como paga':`Venceu dia ${c.dia}`):mes===at&&c.dia===h?'Vence hoje':`Vence dia ${c.dia}`;
     return`<div class="conta"><button class="tic" aria-pressed="${!!p}" data-pagar="${esc(c.id)}" aria-label="${p?'Ver pagamento de':'Pagar'} ${esc(c.nome)}"><span>${p?ic.ok:''}</span></button><button class="nm" data-conta="${esc(c.id)}"><b>${esc(c.nome)}</b><small class="${atr?'at':''}">${esc(info)}</small></button><b class="n">${esc(fmt(p?p.valor:c.valor))}</b></div>`}).join('')}</div>`;
 }
 const totMeta=x=>(x.inicial||0)+soma(guard,m=>m.metaId===x.id);
@@ -327,7 +327,7 @@ function resumo(){
   $('cats').innerHTML=barras('Para onde foi',grupo(g,m=>m.cat),'var(--gasto)',(k,v)=>a.n?`<small>${ant[k]?`${v===ant[k]?'Igual a':fmt(Math.abs(v-ant[k]))+(v>ant[k]?' a mais que em':' a menos que em')} ${na}`:`Nada em ${na}`}</small>`:'')
    +barras('De onde veio',grupo(gn,m=>m.cat),'var(--ganho)')
    +(r.gasto?barras('Essencial ou não',[['Essencial',es],['Não essencial',ne]].filter(x=>x[1]).sort((x,y)=>y[1]-x[1]),'var(--gasto)'):'')
-   +barras('Como você pagou',grupo(l.filter(m=>m.tipo==='gasto'||m.tipo==='conta'),m=>m.pag||'Não informado'),'var(--conta)');
+   +barras('Como você pagou',grupo(l.filter(m=>!m.fora&&(m.tipo==='gasto'||m.tipo==='conta')),m=>m.pag||'Não informado'),'var(--conta)');
   textoCopia();grafico();
 }
 let G=null;
@@ -335,7 +335,7 @@ function grafico(foco){
   const sv=$('graf'),W=sv.clientWidth,H=210;if(!W||aba!=='resumo')return;
   const at=mesAtual(),N=diasNo(mes),l=doMes(mes),ate=mes===at?Number(hoje().slice(8)):mes<at?N:0,E=[0],S=[0];
   const ult=Math.max(ate,...l.map(m=>Number(m.dia.slice(8))),0);
-  for(let d=1;d<=ult;d++){const x=l.filter(m=>Number(m.dia.slice(8))===d);E[d]=E[d-1]+soma(x,m=>m.tipo==='ganho');S[d]=S[d-1]+soma(x,m=>m.tipo==='gasto'||m.tipo==='conta')}
+  for(let d=1;d<=ult;d++){const x=l.filter(m=>Number(m.dia.slice(8))===d);E[d]=E[d-1]+soma(x,m=>m.tipo==='ganho');S[d]=S[d-1]+soma(x,m=>!m.fora&&(m.tipo==='gasto'||m.tipo==='conta'))}
   const mx0=Math.max(...E,...S,100),pot=10**Math.floor(Math.log10(mx0)),mx=[1,1.5,2,3,4,5,7.5,10].map(k=>k*pot).find(k=>k>=mx0);
   const X=d=>4+(W-12)*d/N,Y=v=>H-26-(H-46)*v/mx;
   const cam=A=>A.map((v,d)=>d?`H${X(d).toFixed(1)}V${Y(v).toFixed(1)}`:`M${X(0)} ${Y(0)}`).join('');
@@ -354,7 +354,7 @@ const chips=(k,l,v,leg,nova)=>`<fieldset><legend>${leg}</legend><div class="chip
 const campo=(k,r,v,at='')=>`<div><label class="rot" for="f-${k}">${r}</label><input class="campo" id="f-${k}" data-c="${k}" autocomplete="off" enterkeyhint="next" value="${esc(v??'')}" ${at}></div>`;
 const grana=(k,v,r)=>`<div><label class="rot" for="f-${k}">${r}</label><div class="grana"><span>${cfg.moeda==='EUR'?'€':'R$'}</span><input id="f-${k}" data-c="${k}" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(v||'')}"></div></div>`;
 function abrir(d){D=d;D.id??=(crypto.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2));desenhar();if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0;
-  document.documentElement.style.overflow='hidden';const f=$('f-nome')||$('f-valorT');if(f&&(!d.velho||d.foco)){f.focus();f.select?.()}else $('dt').focus()}
+  document.documentElement.style.overflow='hidden';const f=$('f-nome')||$('f-valorT');if(f&&d.tipo!=='conta'&&(!d.velho||d.foco)){f.focus();f.select?.()}else $('dt').focus()}
 function desenhar(){
   let t='',c='',sal='Salvar',ex='';
   $('form').style.setProperty('--ac',`var(--${D.modo==='conta'||D.tipo==='conta'?'amarelo':D.tipo==='gasto'?'laranja':'azul'})`);
@@ -362,6 +362,7 @@ function desenhar(){
     const q=D.tipo;t=q==='conta'?'Pagar '+(contas.find(x=>x.id===D.contaId)?.nome||'conta'):q==='guardar'?(D.tira?'Tirar de ':'Guardar em ')+(metas.find(x=>x.id===D.metaId)?.nome||'reserva'):TIPO[q][0];
     if(D.velho&&q!=='conta'&&q!=='guardar')t={ganho:'Editar ganho',gasto:'Editar gasto',sobra:'Editar saldo'}[q];
     c=grana('valorT',D.valorT,'Valor');
+    if(q==='conta')c+=`<label class="sw"><input type="checkbox" id="f-fora" data-c="fora" ${D.fora?'checked':''}><span>Já estava paga, não descontar do meu dinheiro</span></label>`;
     if(q==='ganho')c+=chips('cat',cfg.ganhos,D.cat,'De onde veio',1);
     if(q==='gasto')c+=chips('cat',cfg.gastos,D.cat,'Com o quê',1);
     if(q==='gasto'||q==='conta')c+=chips('pag',cfg.pags,D.pag,'Como pagou');
@@ -396,7 +397,7 @@ let tt;function toast(m,desf){clearTimeout(tt);const b=$('toast');b.textContent=
 const semId=({id,...o})=>o;
 const novoMov=(tipo,o={})=>({modo:'mov',tipo,valorT:'',cat:'',pag:tipo==='gasto'||tipo==='conta'?lembrado():'',nota:'',ess:false,quando:false,...o});
 const lembrado=()=>{try{return localStorage.getItem('pag')||''}catch{return''}};
-const editarMov=m=>({modo:'mov',velho:m,id:m.id,tipo:m.tipo,valorT:txt(Math.abs(m.valor)),tira:m.valor<0,cat:m.cat,pag:m.pag||'',nota:m.nota||'',ess:!!m.ess,quando:true,dia:m.dia,hora:m.hora,contaId:m.contaId,metaId:m.metaId});
+const editarMov=m=>({modo:'mov',velho:m,id:m.id,tipo:m.tipo,valorT:txt(Math.abs(m.valor)),tira:m.valor<0,cat:m.cat,pag:m.pag||'',nota:m.nota||'',ess:!!m.ess,fora:!!m.fora,quando:true,dia:m.dia,hora:m.hora,contaId:m.contaId,metaId:m.metaId});
 
 async function salvar(){
   const d=D,v=ler(d.valorT??'');
@@ -409,12 +410,12 @@ async function salvar(){
     if(d.tipo==='guardar'&&d.tira){const x=metas.find(z=>z.id===d.metaId),disp=x?totMeta(x)-(d.velho?.valor||0):0;if(v>disp)return erro(`Só tem ${fmt(disp)} nessa meta.`)}
     if(d.tipo==='conta')cat=contas.find(x=>x.id===d.contaId)?.nome||cat;if(d.tipo==='guardar')cat=metas.find(x=>x.id===d.metaId)?.nome||cat;
     const m={tipo:d.tipo,valor:d.tira?-v:v,cat:cat||'',nota:(d.nota||'').trim(),dia,hora,mes:dia.slice(0,7),criado:d.velho?.criado||+ag};
-    if(d.pag)m.pag=d.pag;if(d.tipo==='gasto')m.ess=!!d.ess;if(d.contaId)m.contaId=d.contaId;if(d.metaId)m.metaId=d.metaId;
+    if(d.pag)m.pag=d.pag;if(d.tipo==='gasto')m.ess=!!d.ess;if(d.contaId)m.contaId=d.contaId;if(d.tipo==='conta'&&d.fora)m.fora=true;if(d.metaId)m.metaId=d.metaId;
     if(d.contaId&&!d.velho&&movs.some(x=>x.contaId===d.contaId&&x.mes===m.mes))return erro(`Essa conta já está paga em ${nomeMes(m.mes)}.`);
     const ok=await gravar(async()=>{await db.doc('mov/'+d.id).set(m);if(d.nova!=null&&cfgOk&&!cfg[lista].includes(cat)){const l=[...cfg[lista]];l.push(cat);await db.doc('config/app').set({...cfg,[lista]:l}).catch(()=>{})}});
     if(!ok)return;if(d.pag)try{localStorage.setItem('pag',d.pag)}catch{}
     if(m.mes!==mes){irMes(m.mes)}fechar();render();
-    toast(d.velho?'Alterado':{ganho:'Entrou ',gasto:'Saiu ',conta:'Conta paga: ',guardar:d.tira?'Voltou para o caixa: ':'Guardado: ',sobra:'Saldo: '}[d.tipo]+fmt(v));
+    toast(d.velho?'Alterado':{ganho:'Entrou ',gasto:'Saiu ',conta:d.fora?'Marcada como paga: ':'Conta paga: ',guardar:d.tira?'Voltou para o caixa: ':'Guardado: ',sobra:'Saldo: '}[d.tipo]+fmt(v));
   }else if(d.modo==='conta'){
     const nome=(d.nome||'').trim(),dv=Number(d.dv);if(!nome)return erro('Dê um nome para a conta.');if(!v)return erro('Digite o valor previsto.');if(!(dv>=1&&dv<=31&&dv%1===0))return erro('O vencimento é um dia de 1 a 31.');
     const o={nome,valor:v,dia:dv,desde:d.velho?.desde||(mes<mesAtual()?mes:mesAtual())};if(d.velho?.ate)o.ate=d.velho.ate;
@@ -526,7 +527,7 @@ $('graf').onkeydown=e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k&&G?.ult)
 const olho=new ResizeObserver(()=>movOk&&grafico());olho.observe($('graf'));
 $('csv').onclick=async()=>{const b=$('csv');b.disabled=true;try{const s=await db.collection('mov').get(),q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
   const N={ganho:'Ganho',gasto:'Gasto',conta:'Conta fixa',guardar:'Guardado',sobra:'Saldo'};
-  const ls=s.docs.map(x=>x.data()).sort((a,b)=>(a.dia+a.hora).localeCompare(b.dia+b.hora)).map(m=>[m.dia.split('-').reverse().join('/'),m.hora,N[m.tipo],q(m.cat),(sinal(m)/100).toFixed(2).replace('.',','),q(m.pag),m.tipo==='gasto'?(m.ess?'Sim':'Não'):'',q(m.nota)].join(';'));
+  const ls=s.docs.map(x=>x.data()).sort((a,b)=>(a.dia+a.hora).localeCompare(b.dia+b.hora)).map(m=>[m.dia.split('-').reverse().join('/'),m.hora,m.fora?'Conta já paga antes':N[m.tipo],q(m.cat),(sinal(m)/100).toFixed(2).replace('.',','),q(m.pag),m.tipo==='gasto'?(m.ess?'Sim':'Não'):'',q(m.nota)].join(';'));
   await down.save({filename:`meu-caixa-${hoje()}.csv`,data:'\ufeff'+['Dia;Hora;Tipo;Categoria;Valor;Pagamento;Essencial;Observação',...ls].join('\r\n')})}catch(e){if(e?.code!=='declined')toast('A planilha não foi baixada')}b.disabled=false};
 
 /* ---------- cópia de segurança ---------- */
