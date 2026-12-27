@@ -60,7 +60,7 @@ nav{display:grid;grid-template-columns:repeat(4,1fr);margin-top:4px}
 nav button{font-size:14px;color:var(--dim);font-weight:550;min-height:46px;padding:0 2px}
 nav button[aria-current=page]{color:var(--ink);font-weight:750;box-shadow:inset 0 3px var(--amarelo);border-radius:0}
 
-main{padding:22px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
+main{min-height:calc(100vh - 150px);padding:22px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
 .cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .mini{font-weight:650;padding:0 14px;border:1px solid var(--line);background:var(--card);font-size:15px;white-space:nowrap}
 .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px}
@@ -480,9 +480,10 @@ function ouvirTrava(){const t=setTimeout(()=>{if(!travaVista)tmsg('Ainda abrindo
     if(!travaVista){travaVista=true;trava?pedir('abrir'):liberar()}else if(!trava&&!aberto)liberar()},()=>{clearTimeout(t);if(!aberto)tmsg('Não consegui abrir seus dados. Feche e abra o app de novo.',true);else caiu()})}
 
 /* ---------- eventos ---------- */
-const irAba=a=>{aba=a;if(location.hash!=='#'+a)location.hash=a;render()};
+const irAba=a=>{aba=a;history.replaceState(null,'','#'+a);render()};
 function irMes(m){mes=m;ouvirMes();render()}
-$('nav').onclick=e=>{const b=e.target.closest('[data-aba]');if(b){irAba(b.dataset.aba);const t=document.querySelector('main').getBoundingClientRect().top;if(innerWidth>=980)scrollTo(0,0);else if(t<0||t>innerHeight*.6)scrollTo({top:scrollY+t-4})}};
+// trocar de aba não mexe na tela: a área de baixo guarda altura para a rolagem ficar onde está
+$('nav').onclick=e=>{const b=e.target.closest('[data-aba]');if(!b)return;const m=document.querySelector('main');m.style.minHeight=`max(calc(100vh - 150px), ${Math.ceil(scrollY+innerHeight-m.offsetTop-parseFloat(getComputedStyle(document.body).paddingBottom))}px)`;irAba(b.dataset.aba)};
 addEventListener('hashchange',()=>{const a=location.hash.slice(1);if($('s-'+a)&&a!==aba){aba=a;render()}});
 $('ant').onclick=()=>irMes(somaMes(mes,-1));$('prox').onclick=()=>irMes(somaMes(mes,1));
 $('bganhei').onclick=()=>abrir(novoMov('ganho'));$('bgastei').onclick=()=>abrir(novoMov('gasto'));
