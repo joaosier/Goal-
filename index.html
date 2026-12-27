@@ -67,6 +67,7 @@ main{padding:22px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(saf
 .card h2{font-size:18px;margin-bottom:4px}
 .busca{display:flex;gap:8px;margin-bottom:6px}
 .busca input{flex:1}
+form input{scroll-margin:90px 0}
 .campo,.busca input{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px;font-size:16px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{border:1px solid var(--line);padding:0 14px;font-size:15px;background:var(--card);overflow-wrap:anywhere}
@@ -146,6 +147,12 @@ legend,.rot{font-size:14px;color:var(--dim);padding:0;margin-bottom:7px;display:
 #esq{color:var(--dim);font-size:15px;text-decoration:underline;padding:0 14px;margin-top:6px}
 @media(max-height:640px){#tec{grid-template-columns:repeat(3,62px);gap:8px 18px}#tec button{height:62px}}
 @media(min-width:600px) and (max-width:979px){.topo,main,.pe{padding-inline:max(16px,calc(50vw - 340px))}dialog{margin:auto;border-radius:22px}}
+@media(max-width:599px){
+/* tela inteira, do tamanho do que sobra acima do teclado */
+dialog{margin:0;inset:auto;top:var(--vt,0px);left:0;width:100%;height:var(--vh,100dvh);max-height:none;border-radius:0}
+form{padding-top:calc(8px + env(safe-area-inset-top,0px));align-content:start;min-height:100%}
+.salvar{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:1;box-shadow:0 0 0 10px var(--card)}
+.tecl .salvar{bottom:10px}}
 @media(min-width:980px){
 body{display:grid;grid-template-columns:minmax(380px,440px) minmax(0,760px);padding:0;min-height:100vh;column-gap:40px;}
 .lado{position:sticky;top:0;height:100vh;overflow-y:auto}
@@ -344,10 +351,10 @@ function grafico(foco){
 
 /* ---------- janela ---------- */
 const chips=(k,l,v,leg,nova)=>`<fieldset><legend>${leg}</legend><div class="chips" data-k="${k}">${[...new Set(v&&!l.includes(v)?[...l,v]:l)].map(c=>`<button type="button" data-v="${esc(c)}" aria-pressed="${c===v}">${esc(c)}</button>`).join('')}${nova?`<button type="button" data-nova aria-pressed="${D.nova!=null}">Outra…</button>`:''}</div>${nova?`<input class="campo" id="f-nova" data-c="nova" maxlength="40" placeholder="Nome da categoria" aria-label="Nome da categoria" style="margin-top:8px" value="${esc(D.nova||'')}" ${D.nova==null?'hidden':''}>`:''}</fieldset>`;
-const campo=(k,r,v,at='')=>`<div><label class="rot" for="f-${k}">${r}</label><input class="campo" id="f-${k}" data-c="${k}" autocomplete="off" value="${esc(v??'')}" ${at}></div>`;
+const campo=(k,r,v,at='')=>`<div><label class="rot" for="f-${k}">${r}</label><input class="campo" id="f-${k}" data-c="${k}" autocomplete="off" enterkeyhint="next" value="${esc(v??'')}" ${at}></div>`;
 const grana=(k,v,r)=>`<div><label class="rot" for="f-${k}">${r}</label><div class="grana"><span>${cfg.moeda==='EUR'?'€':'R$'}</span><input id="f-${k}" data-c="${k}" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(v||'')}"></div></div>`;
 function abrir(d){D=d;D.id??=(crypto.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2));desenhar();if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0;
-  const f=$('f-valorT')||$('f-nome');if(f&&(!d.velho||d.foco)){f.focus();f.select?.()}else $('dt').focus()}
+  document.documentElement.style.overflow='hidden';const f=$('f-nome')||$('f-valorT');if(f&&(!d.velho||d.foco)){f.focus();f.select?.()}else $('dt').focus()}
 function desenhar(){
   let t='',c='',sal='Salvar',ex='';
   $('form').style.setProperty('--ac',`var(--${D.modo==='conta'||D.tipo==='conta'?'amarelo':D.tipo==='gasto'?'laranja':'azul'})`);
@@ -504,8 +511,14 @@ $('form').onclick=e=>{const b=e.target.closest('button');if(!b||!D)return;
   if(b.id==='fechar')fechar();else if(b.id==='apagar')apagar(b);
   else if(b.id==='quando'){const a=new Date();D.quando=true;D.dia=diaDe(a);D.hora=horaDe(a);desenhar();$('f-dia').focus()}
   else if(b.id==='repetir')abrir(novoMov(D.tipo,{valorT:D.valorT,cat:D.cat,pag:D.pag,nota:D.nota,ess:D.ess}))};
-$('dlg').oncancel=e=>{if(salvando)e.preventDefault()};$('dlg').onclose=()=>{D=null};
-let pd=false;$('dlg').onpointerdown=e=>pd=e.target===$('dlg');$('dlg').onclick=e=>{if(pd&&e.target===$('dlg')&&!salvando)fechar()};
+$('dlg').oncancel=e=>{if(salvando)e.preventDefault()};$('dlg').onclose=()=>{if($('dlg').open)return;D=null;if($('trava').hidden)document.documentElement.style.overflow='';scrollTo(0,scrollY)};
+// "Seguinte" no teclado passa para o próximo campo; no último, fecha o teclado
+$('form').onkeydown=e=>{if(e.key!=='Enter'||e.isComposing||!e.target.matches('input:not([type=checkbox])'))return;e.preventDefault();const l=[...$('form').querySelectorAll('input:not([type=checkbox])')].filter(x=>!x.hidden),n=l[l.indexOf(e.target)+1];n?n.focus():e.target.blur()};
+$('form').addEventListener('focusin',e=>{if(e.target.matches('input'))setTimeout(()=>{if(document.activeElement===e.target)e.target.scrollIntoView({block:'nearest'})},350)});
+const vv=self.visualViewport,medir=()=>{const s=$('dlg').style;s.setProperty('--vh',Math.round(vv.height)+'px');s.setProperty('--vt',Math.round(vv.offsetTop)+'px');$('dlg').classList.toggle('tecl',innerHeight-vv.height>120)};
+if(vv){vv.addEventListener('resize',medir);vv.addEventListener('scroll',medir);medir()}
+let pd=false;$('dlg').onpointerdown=e=>{pd=e.target===$('dlg')}; // com chaves: devolver false aqui impede o foco nos campos
+$('dlg').onclick=e=>{if(pd&&e.target===$('dlg')&&!salvando)fechar()};
 const gx=e=>{if(!G?.ult)return;const r=$('graf').getBoundingClientRect();grafico(Math.max(1,Math.min(G.ult,Math.round((e.clientX-r.left-4)/(G.W-12)*G.N))))};
 $('graf').onpointermove=gx;$('graf').onpointerdown=gx;$('graf').onpointerleave=()=>grafico();
 $('graf').onkeydown=e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k&&G?.ult){e.preventDefault();grafico(Math.max(1,Math.min(G.ult,G.f+k)))}};
