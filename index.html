@@ -296,6 +296,13 @@ function extrato(){
     const n=d===hoje()?'Hoje':d===ontem?'Ontem':new Date(a,b-1,c).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric'}).replace(/^./,x=>x.toUpperCase());
     return`<div class="dia"><span>${n}</span><span class="n">${esc(comSinal(ms.reduce((s,m)=>s+sinal(m),0)))}</span></div><div class="lista">${ms.map(m=>`<button class="mov" data-mov="${esc(m.id)}"><i style="background:${TIPO[m.tipo]?.[1]}"></i><b>${esc(nomeMov(m))}</b><span class="v n${sinal(m)<0?' sai':''}">${esc(m.fora?fmt(m.valor):comSinal(sinal(m)))}</span><small>${esc([m.fora?'já estava paga':'',m.hora,m.pag,m.nota].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>`}).join('');
 }
+// de janeiro de 2027 em diante a caixinha marca na hora, e a conta só diz Paga, Em atraso ou quando vence
+const SIMPLES='2027-01';
+async function marcar(c,p,b){b.disabled=true;try{
+  if(p){const ref=db.doc('mov/'+p.id),v=semId(p);await ref.delete();toast('Pagamento desfeito',()=>ref.set(v))}
+  else{const ag=new Date(),agora=mes===mesAtual(),dia=agora?diaDe(ag):mes+'-'+p2(Math.min(c.dia,diasNo(mes))),ref=db.doc('mov/pg-'+c.id+'-'+mes);
+    await ref.set({tipo:'conta',valor:c.valor,cat:c.nome,nota:'',dia,hora:agora?horaDe(ag):'12:00',mes:dia.slice(0,7),contaId:c.id,criado:+ag});toast('Marcada como paga',()=>ref.delete())}
+}catch(e){b.disabled=false;toast(motivo(e))}}
 function telaContas(){
   const cs=contasDe(mes),l=doMes(mes),h=Number(hoje().slice(8)),at=mesAtual();
   if(!cs.length){$('contas').innerHTML='<div class="card vazio dim">Cadastre o que você paga todo mês. O valor sai do “livre para gastar” antes mesmo de você pagar, e volta zerado no mês seguinte.</div>';return}
@@ -303,7 +310,8 @@ function telaContas(){
   $('contas').innerHTML=`<div class="card"><div class="linha"><span><b>${np} de ${cs.length}</b> pagas</span><span class="n"><b>${esc(fmt(real))}</b> <span class="dim">de ${esc(fmt(tot))}</span></span></div><div class="trilho" style="margin-bottom:0"><i style="background:var(--conta);width:${tot?Math.min(100,real/tot*100):0}%"></i></div></div>
   <div class="lista">${cs.map(c=>{const p=pg(c),dif=p?p.valor-c.valor:0,atr=!p&&(mes<at||mes===at&&c.dia<h);
     const info=p?.fora?'Já estava paga':p?`Paga dia ${Number(p.dia.slice(8))}`+(dif?`, ${fmt(Math.abs(dif))} ${dif>0?'acima':'abaixo'} do previsto`:''):atr?(mes<at?'Não foi marcada como paga':`Venceu dia ${c.dia}`):mes===at&&c.dia===h?'Vence hoje':`Vence dia ${c.dia}`;
-    return`<div class="conta"><button class="tic" aria-pressed="${!!p}" data-pagar="${esc(c.id)}" aria-label="${p?'Ver pagamento de':'Pagar'} ${esc(c.nome)}"><span>${p?ic.ok:''}</span></button><button class="nm" data-conta="${esc(c.id)}"><b>${esc(c.nome)}</b><small class="${atr?'at':''}">${esc(info)}</small></button><b class="n">${esc(fmt(p?p.valor:c.valor))}</b></div>`}).join('')}</div>`;
+    const curto=atr?'Em atraso':p?'Paga':`Vence dia ${c.dia}`;
+    return`<div class="conta"><button class="tic" aria-pressed="${!!p}" data-pagar="${esc(c.id)}" aria-label="${mes>=SIMPLES?(p?'Desmarcar':'Marcar como paga'):p?'Ver pagamento de':'Pagar'} ${esc(c.nome)}"><span>${p?ic.ok:''}</span></button><button class="nm" data-conta="${esc(c.id)}"><b>${esc(c.nome)}</b><small class="${atr?'at':''}">${esc(mes>=SIMPLES?curto:info)}</small></button><b class="n">${esc(fmt(p?p.valor:c.valor))}</b></div>`}).join('')}</div>`;
 }
 const totMeta=x=>(x.inicial||0)+soma(guard,m=>m.metaId===x.id);
 function telaMetas(){
@@ -494,7 +502,7 @@ $('filtro').onclick=e=>{const b=e.target.closest('button');if(!b)return;filtro=b
 document.querySelector('main').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;
   if(s.novo)abrir(s.novo==='sobra'?novoMov('sobra'):{modo:s.novo});
   else if(s.mov){const m=movs.find(x=>x.id===s.mov);if(m)abrir(editarMov(m))}
-  else if(s.pagar){const c=contas.find(x=>x.id===s.pagar),p=movs.find(m=>m.mes===mes&&m.contaId===s.pagar);if(p)abrir(editarMov(p));else if(c){const o={contaId:c.id,valorT:txt(c.valor)};if(mes!==mesAtual())Object.assign(o,{quando:true,dia:mes+'-'+p2(Math.min(c.dia,diasNo(mes))),hora:'12:00'});abrir(novoMov('conta',o))}}
+  else if(s.pagar){const c=contas.find(x=>x.id===s.pagar),p=movs.find(m=>m.mes===mes&&m.contaId===s.pagar);if(mes>=SIMPLES){if(c)marcar(c,p,b)}else if(p)abrir(editarMov(p));else if(c){const o={contaId:c.id,valorT:txt(c.valor)};if(mes!==mesAtual())Object.assign(o,{quando:true,dia:mes+'-'+p2(Math.min(c.dia,diasNo(mes))),hora:'12:00'});abrir(novoMov('conta',o))}}
   else if(s.conta){const c=contas.find(x=>x.id===s.conta);if(c)abrir({modo:'conta',velho:c,id:c.id,nome:c.nome,valorT:txt(c.valor),dv:c.dia})}
   else if(s.meta){const c=metas.find(x=>x.id===s.meta);if(c)abrir({modo:'meta',velho:c,id:c.id,nome:c.nome,valorT:txt(c.alvo),iniT:txt(c.inicial)})}
   else if(s.guardar)abrir(novoMov('guardar',{metaId:s.guardar}));

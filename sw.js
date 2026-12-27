@@ -1,5 +1,5 @@
 // Ao mudar qualquer arquivo do app, aumente a versão.
-const V='caixa-4',ARQ=['./','local.js','archivo.woff2','manifest.webmanifest','icone-180.png','icone-192.png','icone-512.png'];
+const V='caixa-5',ARQ=['./','local.js','archivo.woff2','manifest.webmanifest','icone-180.png','icone-192.png','icone-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(ARQ.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('caixa-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // tudo sai da cópia guardada: abre na hora e sem internet; a versão nova entra na abertura seguinte
